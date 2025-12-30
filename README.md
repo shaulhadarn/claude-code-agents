@@ -161,6 +161,15 @@ while orchestrator.has_messages():
 
 The framework includes comprehensive examples:
 
+**Quick Start** - Use the startup scripts:
+```bash
+# On Windows:
+start.bat
+
+# On Linux/Mac:
+./start.sh
+```
+
 **Basic Example** - Shows fundamental orchestration:
 ```bash
 python examples/basic_example.py
