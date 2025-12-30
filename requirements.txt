@@ -1,0 +1,19 @@
+# Core dependencies for Agent Orchestration Framework
+
+# No external dependencies required for basic functionality
+# The framework uses only Python standard library
+
+# Optional dependencies for development and examples:
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Code quality
+black>=23.0.0
+flake8>=6.0.0
+mypy>=1.4.0
+
+# Documentation
+sphinx>=7.0.0
+sphinx-rtd-theme>=1.3.0
