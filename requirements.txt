@@ -3,6 +3,9 @@
 # No external dependencies required for basic functionality
 # The framework uses only Python standard library
 
+# Web UI dependencies
+flask>=3.0.0
+
 # Optional dependencies for development and examples:
 
 # Testing

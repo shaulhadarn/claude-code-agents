@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="header">
+    <h1>Agent Orchestration Framework</h1>
+    <p>Create worker agents, build orchestrators, and manage task execution</p>
+</div>
+
+<div id="alert-container"></div>
+
+<div class="content">
+    <!-- Create Worker Panel -->
+    <div class="panel">
+        <h2>Create Worker Agent</h2>
+        <div class="input-group">
+            <label for="worker-name">Worker Name</label>
+            <input type="text" id="worker-name" placeholder="Enter worker name">
+        </div>
+        <div class="input-group">
+            <label for="worker-type">Worker Type</label>
+            <select id="worker-type">
+                {% for key, func in work_functions.items() %}
+                <option value="{{ key }}">{{ func.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div id="worker-type-description" style="padding: 10px; background: #f0f4ff; border-radius: 5px; margin-top: 10px; color: #666;">
+            Select a worker type to see its description
+        </div>
+        <button class="button" onclick="createWorker()">Create Worker</button>
+
+        <div class="worker-list" id="worker-list">
+            <h3 style="margin-top: 30px; color: #333;">Available Workers</h3>
+            <div id="workers-container">
+                <p style="color: #999; font-style: italic;">No workers created yet</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Orchestrator Panel -->
+    <div class="panel">
+        <h2>Create Orchestrator</h2>
+        <div class="input-group">
+            <label for="orchestrator-name">Orchestrator Name</label>
+            <input type="text" id="orchestrator-name" placeholder="Enter orchestrator name">
+        </div>
+        <div class="input-group">
+            <label>Select Workers (click to select)</label>
+            <div class="worker-grid" id="worker-selection">
+                <p style="color: #999; font-style: italic;">Create workers first</p>
+            </div>
+        </div>
+        <button class="button" onclick="createOrchestrator()" id="create-orchestrator-btn">Create Orchestrator</button>
+    </div>
+
+    <!-- Orchestrators Panel -->
+    <div class="panel full-width">
+        <h2>Active Orchestrators</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <p style="color: #666;">Manage your orchestrators and assign tasks</p>
+            <button class="button button-danger" onclick="resetSystem()">Reset System</button>
+        </div>
+        <div class="orchestrator-list" id="orchestrator-list">
+            <p style="color: #999; font-style: italic;">No orchestrators created yet</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Store work function descriptions
+    const workFunctions = {{ work_functions | tojson }};
+    let selectedWorkers = new Set();
+    let allWorkers = [];
+
+    // Update worker type description
+    document.getElementById('worker-type').addEventListener('change', function() {
+        const type = this.value;
+        const desc = workFunctions[type].description;
+        document.getElementById('worker-type-description').textContent = desc;
+    });
+
+    // Initialize description
+    if (document.getElementById('worker-type').value) {
+        const initialType = document.getElementById('worker-type').value;
+        document.getElementById('worker-type-description').textContent =
+            workFunctions[initialType].description;
+    }
+
+    function showAlert(message, type = 'success') {
+        const alertContainer = document.getElementById('alert-container');
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type}`;
+        alert.textContent = message;
+        alertContainer.appendChild(alert);
+
+        setTimeout(() => {
+            alert.remove();
+        }, 5000);
+    }
+
+    async function createWorker() {
+        const name = document.getElementById('worker-name').value;
+        const type = document.getElementById('worker-type').value;
+
+        if (!name) {
+            showAlert('Please enter a worker name', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/workers/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, type })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert(data.message);
+                document.getElementById('worker-name').value = '';
+                await loadWorkers();
+            } else {
+                showAlert(data.error, 'error');
+            }
+        } catch (error) {
+            showAlert('Error creating worker: ' + error.message, 'error');
+        }
+    }
+
+    async function loadWorkers() {
+        try {
+            const response = await fetch('/api/workers');
+            allWorkers = await response.json();
+
+            // Update worker list
+            const container = document.getElementById('workers-container');
+            if (allWorkers.length === 0) {
+                container.innerHTML = '<p style="color: #999; font-style: italic;">No workers created yet</p>';
+            } else {
+                container.innerHTML = allWorkers.map(worker => `
+                    <div class="worker-item">
+                        <h4>${worker.name}</h4>
+                        <p><strong>Type:</strong> ${worker.type} | <strong>State:</strong> ${worker.state}</p>
+                    </div>
+                `).join('');
+            }
+
+            // Update worker selection grid
+            const selectionGrid = document.getElementById('worker-selection');
+            if (allWorkers.length === 0) {
+                selectionGrid.innerHTML = '<p style="color: #999; font-style: italic;">Create workers first</p>';
+            } else {
+                selectionGrid.innerHTML = allWorkers.map(worker => `
+                    <div class="worker-card ${selectedWorkers.has(worker.id) ? 'selected' : ''}"
+                         onclick="toggleWorker('${worker.id}')">
+                        <h3>${worker.name}</h3>
+                        <p>${worker.type}</p>
+                    </div>
+                `).join('');
+            }
+        } catch (error) {
+            console.error('Error loading workers:', error);
+        }
+    }
+
+    function toggleWorker(workerId) {
+        if (selectedWorkers.has(workerId)) {
+            selectedWorkers.delete(workerId);
+        } else {
+            selectedWorkers.add(workerId);
+        }
+        loadWorkers();
+    }
+
+    async function createOrchestrator() {
+        const name = document.getElementById('orchestrator-name').value;
+        const workerIds = Array.from(selectedWorkers);
+
+        if (!name) {
+            showAlert('Please enter an orchestrator name', 'error');
+            return;
+        }
+
+        if (workerIds.length === 0) {
+            showAlert('Please select at least one worker', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/orchestrator/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, worker_ids: workerIds })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert(data.message);
+                document.getElementById('orchestrator-name').value = '';
+                selectedWorkers.clear();
+                await loadWorkers();
+                await loadOrchestrators();
+            } else {
+                showAlert(data.error, 'error');
+            }
+        } catch (error) {
+            showAlert('Error creating orchestrator: ' + error.message, 'error');
+        }
+    }
+
+    async function loadOrchestrators() {
+        try {
+            const response = await fetch('/api/orchestrators');
+            const orchestrators = await response.json();
+
+            const container = document.getElementById('orchestrator-list');
+            if (orchestrators.length === 0) {
+                container.innerHTML = '<p style="color: #999; font-style: italic;">No orchestrators created yet</p>';
+            } else {
+                container.innerHTML = await Promise.all(orchestrators.map(async orch => {
+                    // Get tasks for this orchestrator
+                    const tasksResponse = await fetch(`/api/orchestrator/${orch.id}/tasks`);
+                    const tasks = await tasksResponse.json();
+
+                    return `
+                        <div class="orchestrator-item">
+                            <h3>${orch.name}</h3>
+                            <div class="orchestrator-workers">
+                                ${orch.workers.map(w => `
+                                    <span class="orchestrator-worker-tag">${w.name}</span>
+                                `).join('')}
+                            </div>
+                            <p style="color: #666; margin-top: 10px;">
+                                <strong>Tasks:</strong> ${tasks.length} |
+                                <strong>Created:</strong> ${new Date(orch.created_at).toLocaleString()}
+                            </p>
+
+                            <div style="margin-top: 15px;">
+                                <div class="input-group">
+                                    <label>New Task</label>
+                                    <input type="text" id="task-desc-${orch.id}"
+                                           placeholder="Enter task description">
+                                </div>
+                                <button class="button" onclick="assignTask('${orch.id}')">
+                                    Assign Task
+                                </button>
+                                <button class="button button-secondary" onclick="refreshTasks('${orch.id}')">
+                                    Refresh Tasks
+                                </button>
+                            </div>
+
+                            <div class="task-list" id="tasks-${orch.id}">
+                                ${tasks.length === 0 ?
+                                    '<p style="color: #999; font-style: italic; margin-top: 10px;">No tasks yet</p>' :
+                                    tasks.map(task => `
+                                        <div class="task-item ${task.status}">
+                                            <strong>${task.description}</strong>
+                                            <span class="status-badge status-${task.status}">${task.status}</span>
+                                            <p style="margin-top: 5px; color: #666; font-size: 0.9em;">
+                                                Assigned to: ${task.assigned_to || 'Unassigned'}
+                                            </p>
+                                            ${task.result ? `
+                                                <details style="margin-top: 5px;">
+                                                    <summary style="cursor: pointer; color: #667eea;">View Result</summary>
+                                                    <pre style="background: #f5f5f5; padding: 10px; margin-top: 5px; border-radius: 3px; overflow-x: auto;">${JSON.stringify(task.result, null, 2)}</pre>
+                                                </details>
+                                            ` : ''}
+                                        </div>
+                                    `).join('')
+                                }
+                            </div>
+                        </div>
+                    `;
+                })).then(htmlArray => htmlArray.join(''));
+            }
+        } catch (error) {
+            console.error('Error loading orchestrators:', error);
+        }
+    }
+
+    async function assignTask(orchestratorId) {
+        const description = document.getElementById(`task-desc-${orchestratorId}`).value;
+
+        if (!description) {
+            showAlert('Please enter a task description', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/orchestrator/${orchestratorId}/task`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert(data.message);
+                document.getElementById(`task-desc-${orchestratorId}`).value = '';
+
+                // Auto-refresh tasks after 2 seconds
+                setTimeout(() => refreshTasks(orchestratorId), 2000);
+            } else {
+                showAlert(data.error, 'error');
+            }
+        } catch (error) {
+            showAlert('Error assigning task: ' + error.message, 'error');
+        }
+    }
+
+    async function refreshTasks(orchestratorId) {
+        await loadOrchestrators();
+    }
+
+    async function resetSystem() {
+        if (!confirm('Are you sure you want to reset the entire system? This will delete all orchestrators, workers, and tasks.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/reset', { method: 'POST' });
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert(data.message);
+                selectedWorkers.clear();
+                await loadWorkers();
+                await loadOrchestrators();
+            }
+        } catch (error) {
+            showAlert('Error resetting system: ' + error.message, 'error');
+        }
+    }
+
+    // Load data on page load
+    window.addEventListener('load', async () => {
+        await loadWorkers();
+        await loadOrchestrators();
+
+        // Auto-refresh orchestrators every 3 seconds
+        setInterval(loadOrchestrators, 3000);
+    });
+</script>
+{% endblock %}

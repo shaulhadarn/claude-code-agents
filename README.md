@@ -10,6 +10,7 @@ A lightweight, flexible framework for orchestrating multiple AI agents in a hier
 - **Clarification Mechanism**: Workers can request guidance from the orchestrator
 - **Work Review**: Orchestrator validates and reviews completed work
 - **Extensible Design**: Easy to customize and extend for specific use cases
+- **Web UI**: Interactive web interface for creating agents and managing orchestration
 
 ## Architecture
 
@@ -122,6 +123,36 @@ Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
+
+## Web UI
+
+The framework includes a beautiful web-based interface for easy agent management!
+
+**Launch the Web UI:**
+
+```bash
+# On Windows:
+start_ui.bat
+
+# On Linux/Mac:
+./start_ui.sh
+```
+
+Then open your browser to `http://localhost:5000`
+
+**Features:**
+- Create custom worker agents with different specializations
+- Build orchestrators by selecting worker combinations
+- Assign and monitor tasks in real-time
+- View task results and execution history
+- Reset and reconfigure the entire system
+
+**Available Worker Types:**
+- **Data Analysis**: Analyzes datasets and finds patterns
+- **Report Generation**: Generates comprehensive reports
+- **Data Validation**: Validates data integrity and quality
+- **Machine Learning**: Trains and evaluates ML models
+- **Custom Worker**: Generic worker for custom tasks
 
 ## Quick Start
 
