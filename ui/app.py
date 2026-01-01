@@ -114,8 +114,13 @@ WORK_FUNCTIONS = {
 @app.route('/')
 def index():
     """Main dashboard."""
+    # Create serializable version of work functions (without the function objects)
+    work_functions_display = {
+        key: {"name": value["name"], "description": value["description"]}
+        for key, value in WORK_FUNCTIONS.items()
+    }
     return render_template('index.html',
-                         work_functions=WORK_FUNCTIONS,
+                         work_functions=work_functions_display,
                          orchestrators=orchestrators,
                          workers=available_workers)
 
